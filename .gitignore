@@ -1,0 +1,13 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+
+/.quarto/
+**/*.quarto_ipynb
+*_cache/
+*_files/
+/_dist/
+/Bayesianische Datenanalyse.pdf
+
+.DS_Store

@@ -1,0 +1,526 @@
+---
+title: "Titel Ihres Forschungsprojekts"
+subtitle: "Empirischer Forschungsbericht mit bayesscher Datenanalyse"
+author: "Name oder Namen der Verfassenden"
+date: today
+---
+
+::: {.callout-important title="Hinweise zur Bearbeitung – vor der Abgabe vollständig entfernen"}
+**Eine Vorlage, drei Gruppengrößen.** Alle schreiben einen vollständigen Forschungsbericht. Zusatzteile sind im **Visual-Modus** mit **„ab 2 Personen“** oder **„ab 3 Personen“** gekennzeichnet.
+
+- **1 Person:** Alle Zusatzblöcke ab 2 und ab 3 Personen entfernen.
+- **2 Personen:** Nur Zusatzblöcke ab 3 Personen entfernen.
+- **3 Personen:** Alle Teile bearbeiten.
+
+Löschen Sie im Visual-Modus einen überzähligen Abschnitt von seiner Überschrift bis vor die nächste, einschließlich Code, Formeln und Tabellen. Im Fazit genügt es, den jeweils markierten Absatz zu löschen. Tragen Sie die Namen im Dokumentkopf ein und verfassen Sie Ihren individuellen Theorie-Praxis-Transfer.
+
+**Für Ihren Bericht:** Verwenden Sie eigene Daten und einen selbst begründeten Prior. Ersetzen Sie die Arbeitsaufträge durch einen sachlichen Bericht. Lassen Sie den R-Code sichtbar, verweisen Sie im Text auf Tabellen und Abbildungen und erklären Sie Ihre Entscheidungen, Ergebnisse und Grenzen in eigenen Worten.
+
+Entfernen Sie vor der Abgabe diese Hinweise, den Literaturhinweis zur Vertiefung und die Zusätze zur Gruppengröße in den Überschriften.
+
+| Verbindliche Analysen | 1 Person | 2 Personen | 3 Personen |
+|:---|:--:|:--:|:--:|
+| Prior, Likelihood und Posterior visualisieren; Punktschätzer und Kredibilitätsintervall bestimmen; Gesamtinterpretation | ✓ | ✓ | ✓ |
+| Frequentistische Analyse, posterior-prädiktive Simulation und Modellüberprüfung | – | ✓ | ✓ |
+| Zusätzliche Kennzahlen, priori-prädiktive Simulation, vertiefte Vergleiche und Sensitivitätsanalyse | – | – | ✓ |
+:::
+
+# Problemstellung {#sec-problem}
+
+*Formulieren Sie eine Frage nach einem Anteil in Ihrer Zielpopulation. Erklären Sie, wen oder was Sie untersuchen und woran Sie bei einer einzelnen Beobachtung ein Ja erkennen. Begründen Sie, warum der Anteil für Ihre Fragestellung relevant ist.*
+
+## Priori-Verteilung {#sec-prior}
+
+*Legen Sie Ihre Anfangserwartung fest, bevor Sie die eigenen Daten auswerten.*
+
+1. **Quelle auswählen.** Nennen und zitieren Sie mindestens eine belastbare Vorstudie. Beschreiben Sie, wer untersucht wurde, wie das Merkmal definiert war und welcher Anteil berichtet wurde.
+2. **Übertragbarkeit begründen.** Welche Unterschiede in Personengruppe, Region, Zeitraum oder Merkmalsdefinition sind für Ihre eigene Untersuchung wichtig? Leiten Sie daraus den Anteil ab, den Sie in Ihrer Zielpopulation erwarten (`prior_erwartung`).
+3. **Gewicht begründen.** Wie viel Vertrauen haben Sie in diese Erwartung? Eine große Vorstudie kann ihren eigenen Anteil genau schätzen. Ob er sich auf Ihre Zielgruppe übertragen lässt, müssen Sie gesondert beurteilen. Tragen Sie Ihre Entscheidung in `prior_staerke` ein.
+
+Wenn die Quelle nur einen Prozentwert liefert und quantitative Angaben zur Unsicherheit fehlen, können Sie für diese Hausarbeit die **Kurskonvention 10** verwenden. Kennzeichnen Sie diese als Annahme und begründen Sie die Übertragbarkeit der Quelle. Die **12** im Restaurantbeispiel ist ein fiktiver Lehrwert für die gemeinsame Rechnung.
+
+Der Code berechnet aus dem erwarteten Anteil $\mu$ und der Prior-Stärke $\kappa$ die Parameter der Beta-Verteilung.
+
+$$
+\alpha=\mu\kappa,\qquad\beta=(1-\mu)\kappa.
+$$ {#eq-prior-parameter}
+
+```{r}
+#| lst-label: lst-prior-parameters
+#| lst-cap: "Parametrisierung der Priori-Verteilung (fiktive Werte)"
+
+# Benötigte Funktionen aus mosaic und ggformula
+library(mosaic)
+library(ggformula)
+library(dplyr)
+
+# Einheitliche Ausgabe von Anteilen im Fließtext
+prozent <- scales::label_percent(accuracy = 0.1, decimal.mark = ",", suffix = " %")
+
+# REINE DEMONSTRATION: empirisch begründete Werte einsetzen
+prior_erwartung <- 0.25  # Erwarteter Anteil (μ)
+prior_staerke <- 12      # Stärke des Vorwissens (κ)
+
+stopifnot(prior_erwartung > 0, prior_erwartung < 1,
+          prior_staerke > 0)
+alpha_prior <- prior_erwartung * prior_staerke
+beta_prior <- (1 - prior_erwartung) * prior_staerke
+
+# Gemeinsame Größe der neuen Stichprobe für beide Vorhersagesimulationen
+n_vorhersage <- 30L
+```
+
+**Kontrollwerte für das Lehrbeispiel.** Erwarteter Anteil `r prozent(prior_erwartung)`, $\alpha$ = `r alpha_prior`, $\beta$ = `r beta_prior` (@lst-prior-parameters).
+
+**Darstellung des Priors.** *Visualisieren Sie die mit Ihren Parametern festgelegte Beta-Verteilung. Beurteilen Sie, welcher Bereich möglicher Anteile besonders plausibel erscheint und wie breit Ihre anfängliche Unsicherheit ist.*
+
+```{r}
+#| label: fig-prior
+#| lst-label: lst-prior-figure
+#| lst-cap: "Visualisierung der Priori-Verteilung"
+#| fig-cap: "Priori-Verteilung des Anteils π (Demonstrationswerte; anpassen)."
+#| fig-alt: "Dichtekurve der Priori-Verteilung des unbekannten Anteils."
+#| fig-width: 7
+#| fig-height: 4.2
+#| fig-align: center
+
+gf_dist("beta", shape1 = alpha_prior, shape2 = beta_prior,
+        xlim = c(0, 1), color = "black", linewidth = 1) |>
+  gf_labs(x = "Anteil π", y = "Wahrscheinlichkeitsdichte") |>
+  gf_theme(theme_bw(base_size = 11))
+```
+
+*Beziehen Sie sich bei Ihrer Interpretation ausdrücklich auf @fig-prior. Ändern Sie die Beschriftung passend zu Ihrer Forschungsfrage und erläutern Sie, woher die zugrunde liegenden Annahmen stammen. Die Kurve zeigt Ihre **Einschätzung des unbekannten Anteils**, keine beobachteten Daten.*
+
+### Erweiterte Prior-Kennzahlen und priori-prädiktive Simulation – ab 3 Personen
+
+*Berechnen Sie ergänzende Kennzahlen des Priors, beispielsweise Median, Standardabweichung und ausgewählte Quantile. Wählen Sie nur Kennzahlen aus, die Sie auch inhaltlich erklären können.*
+
+*Simulieren Sie mögliche Ergebnisse einer **neuen** Stichprobe, die Sie zum Zeitpunkt der Prior-Festlegung erwarten würden. Dazu wird erst zufällig ein Anteil aus dem Prior gezogen und danach zu diesem Anteil eine Anzahl von Erfolgen simuliert. Legen Sie Stichprobengröße und Zahl der Wiederholungen fest.*
+
+$$
+\pi^{(s)}\sim\operatorname{Beta}(\alpha,\beta),\qquad
+K_{\mathrm{neu}}^{(s)}\mid\pi^{(s)}\sim\operatorname{Binomial}(m,\pi^{(s)}).
+$$ {#eq-prior-predictive}
+
+```{r}
+#| label: fig-prior-predictive
+#| lst-label: lst-prior-simulation
+#| lst-cap: "Priori-prädiktive Simulation"
+#| fig-cap: "Priori-prädiktive Verteilung der Erfolgsanzahl (Demonstration; anpassen)."
+#| fig-alt: "Histogramm der simulierten Erfolgszahlen vor Kenntnis der eigenen Daten."
+#| fig-width: 7
+#| fig-height: 4.2
+#| fig-align: center
+
+B_prior <- 5000L
+set.seed(2026)
+
+prior_pi_sim <- rbeta(B_prior, alpha_prior, beta_prior)
+prior_k_sim <- rbinom(B_prior, size = n_vorhersage,
+                     prob = prior_pi_sim)
+prior_vorhersage <- tibble(erfolge = prior_k_sim)
+
+gf_histogram(~ erfolge, data = prior_vorhersage, binwidth = 1, boundary = -0.5,
+             fill = "grey75", color = "white") |>
+  gf_labs(x = "Erfolge in einer neuen Stichprobe", y = "Häufigkeit") |>
+  gf_theme(theme_bw(base_size = 11))
+```
+
+*Interpretieren Sie @fig-prior-predictive. Fassen Sie die Simulation zusätzlich mit passenden Kennzahlen zusammen (`favstats(~ erfolge, data = prior_vorhersage)` kann helfen). Die Grafik zeigt mögliche **Ergebnisse einer Erhebung**, nicht die Verteilung des unbekannten Anteils.*
+
+# Untersuchungsplanung {#sec-plan}
+
+*Knüpfen Sie an die Forschungsfrage und Zielpopulation aus @sec-problem sowie an die Einschätzung des Vorwissens aus @sec-prior an. Planen und begründen Sie, **wen** Sie **wie** und **wann** befragen oder beobachten. Beschreiben Sie die geplante Fallzahl, Auswahl, Durchführung und Erfassung des Merkmals. Gehen Sie auf Datenschutz, mögliche Verzerrungen und die Grenzen der Übertragbarkeit Ihrer Stichprobe ein.*
+
+*Legen Sie vor der Erhebung fest, was mit **1** („trifft zu“) und **0** („trifft nicht zu“) codiert wird. Halten Sie Ihren Prior möglichst **vor der eigenen Auswertung** fest. Nachträgliche Änderungen müssen Sie kenntlich machen. Erläutern Sie auch, ob unabhängige Beobachtungen mit einem gemeinsamen Erfolgsanteil plausibel sind.*
+
+# Datenerhebung und Datenaufbereitung {#sec-data}
+
+*Beschreiben Sie Ihre tatsächliche Erhebung (Zeit, Ort, Vorgehen). Wie viele Untersuchungseinheiten wurden angesprochen, wie viele haben geantwortet und wie viele gültige Antworten liegen vor? Dokumentieren Sie fehlende Angaben, Ausschlüsse und Abweichungen vom Plan. Ersetzen Sie die nachfolgenden fiktiven Beobachtungszahlen durch Ihre eigenen Daten und erläutern Sie deren Aufbereitung.*
+
+```{r}
+#| lst-label: lst-data-preparation
+#| lst-cap: "Erhobene Beobachtungen und relativer Anteil (fiktive Daten)"
+
+# REINE DEMONSTRATION: eigene Beobachtungen verwenden
+n <- 30L  # Zahl der gültigen Beobachtungen
+k <- 12L   # Zahl der Merkmalsausprägungen 1
+
+# Bei einer CSV-Datei mit binärem Merkmal wäre alternativ möglich:
+# daten <- readr::read_csv("daten.csv") |>
+#   filter(!is.na(merkmal))
+# stopifnot(all(daten$merkmal %in% c(0, 1)))
+# n <- nrow(daten)
+# k <- sum(daten$merkmal)
+
+stopifnot(length(n) == 1L, length(k) == 1L,
+          n > 0, n == as.integer(n),
+          k >= 0, k == as.integer(k), k <= n)
+pi_hat <- k / n
+```
+
+Die Anzahl gültiger Beobachtungen, die Anzahl der Erfolge und der beobachtete Anteil sind damit festgelegt (@lst-data-preparation). Die deskriptive relative Häufigkeit lautet:
+
+$$
+\hat\pi=\frac{k}{n}.
+$$ {#eq-sample-proportion}
+
+```{r}
+#| label: tbl-deskriptiv
+#| lst-label: lst-data-summary
+#| lst-cap: "Deskriptive Übersicht der Beobachtungen"
+#| tbl-cap: "Deskriptive Übersicht (Demonstrationsdaten; für Abgabe anpassen)."
+
+stichprobe <- tibble(
+  Kennzahl = c("Gültige Beobachtungen (n)", "Erfolge (k)",
+               "Misserfolge (n - k)", "Beobachteter Anteil"),
+  Wert = c(as.character(n), as.character(k), as.character(n - k),
+           prozent(pi_hat))
+)
+knitr::kable(stichprobe, align = c("l", "r"))
+```
+
+**Ergebnis aus dem Code.** `r k` Ja-Fälle unter `r n` gültigen Beobachtungen ergeben `r prozent(pi_hat)` (@eq-sample-proportion, @tbl-deskriptiv). *Erklären Sie für Ihre Daten, welche Fälle in diese Zahlen eingehen und warum.*
+
+*Erklären Sie kurz, was der beobachtete Anteil für Ihre Frage bedeutet und welche Grenzen die Auswahl Ihrer Fälle hat. Die bayessche Rechnung macht eine nicht repräsentative Stichprobe nicht automatisch repräsentativ.*
+
+# Bayessche Datenanalyse {#sec-analysis}
+
+*Verwenden Sie die eigenen Daten und Ihren begründeten Prior. Benennen Sie in jeder Analyse, **was** Sie berechnet haben, **was die Abbildung zeigt** und **welche Antwort daraus auf Ihre Forschungsfrage folgt**. Verweisen Sie im Text auf alle Abbildungen und Tabellen.*
+
+## Likelihood und Punktschätzung {#sec-likelihood}
+
+*Beschreiben Sie, warum das Binomialmodell zu Ihren 0/1-Daten passt. Erläutern Sie die Annahmen (insbesondere unabhängige Beobachtungen und ein gemeinsamer Erfolgsanteil).*
+
+$$
+K\mid\pi\sim\operatorname{Binomial}(n,\pi).
+$$ {#eq-binomial}
+
+*Visualisieren Sie die **Likelihood**: Sie beschreibt, welche möglichen Anteilswerte gut zu Ihren erhobenen Daten passen. Bestimmen Sie den **Maximum-Likelihood-Schätzer (MLE)**, also den Anteilswert, bei dem die Likelihood am größten ist. Begründen und interpretieren Sie das Ergebnis.*
+
+```{r}
+#| label: fig-likelihood
+#| lst-label: lst-likelihood
+#| lst-cap: "Likelihoodfunktion und Maximum-Likelihood-Schätzer"
+#| fig-cap: "Relative Likelihood für den Anteil π (Demonstrationsdaten; für Abgabe anpassen)."
+#| fig-alt: "Likelihoodkurve, auf ihr Maximum eins normiert."
+#| fig-width: 7
+#| fig-height: 4.2
+#| fig-align: center
+
+# Der MLE ist der beobachtete Anteil; er kann auch 0 oder 1 sein.
+mle <- pi_hat
+pi_grid <- seq(0, 1, length.out = 1001L)
+
+# Relative Likelihood (auf den maximalen Wert 1 normiert)
+log_lik <- dbinom(k, size = n, prob = pi_grid, log = TRUE)
+relative_lik <- exp(log_lik - max(log_lik))
+likelihood_daten <- tibble(anteil = pi_grid,
+                               relative_likelihood = relative_lik)
+
+gf_line(relative_likelihood ~ anteil, data = likelihood_daten,
+        color = "black", linewidth = 1) |>
+  gf_vline(xintercept = mle, linetype = "dashed", linewidth = 0.8) |>
+  gf_labs(x = "Möglicher Anteil π", y = "Relative Likelihood") |>
+  gf_theme(theme_bw(base_size = 11))
+```
+
+**Ergebnis aus dem Code.** Maximum-Likelihood-Schätzer `r prozent(mle)` (@lst-likelihood). *Erklären Sie anhand von @fig-likelihood, wo die Kurve ihr Maximum hat und welche anderen Anteilswerte Ihre Daten ebenfalls plausibel erscheinen lassen.*
+
+## Posteriori-Verteilung und Schätzung {#sec-posterior}
+
+*Kombinieren Sie die eigene Datenerhebung mit Ihrem Prior. Das Ergebnis heißt **Posterior** – Ihre aktualisierte Einschätzung des unbekannten Anteils. Geben Sie die Posterior-Parameter, einen begründeten Punktschätzer (z. B. den Erwartungswert) und das 95-%-Kredibilitätsintervall an. Erklären Sie, wie sich Ihre Einschätzung gegenüber dem Prior verändert.*
+
+Für das **einfache Beta-Binomial-Modell** gilt:
+
+$$
+\pi\mid k,n\sim\operatorname{Beta}(\alpha+k,\beta+n-k).
+$$ {#eq-posterior}
+
+```{r}
+#| lst-label: lst-posterior-results
+#| lst-cap: "Posterior-Parameter, Punktschätzer und Kredibilitätsintervall"
+
+alpha_post <- alpha_prior + k
+beta_post <- beta_prior + n - k
+
+# Posteriorer Erwartungswert und zentrales Kredibilitätsintervall
+posterior_mittel <- alpha_post / (alpha_post + beta_post)
+posterior_intervall <- qbeta(c(0.025, 0.975),
+                            alpha_post, beta_post)
+```
+
+**Ergebnis aus dem Code.** Die Aktualisierung nach @eq-posterior ergibt einen posterioren Erwartungswert von `r prozent(posterior_mittel)`. Das zentrale 95-%-Kredibilitätsintervall reicht von `r prozent(posterior_intervall[1])` bis `r prozent(posterior_intervall[2])` (@lst-posterior-results).
+
+```{r}
+#| label: fig-prior-posterior
+#| lst-label: lst-posterior-figure
+#| lst-cap: "Vergleich von Priori- und Posteriori-Verteilung"
+#| fig-cap: "Priori- und Posteriori-Verteilung (Demonstrationsdaten; für Abgabe anpassen)."
+#| fig-alt: "Vergleich der Dichten von Prior und Posterior."
+#| fig-width: 7
+#| fig-height: 4.2
+#| fig-align: center
+
+# Zwei Dichtekurven in EINEM Datensatz für gf_line()
+kurven <- tibble(
+  anteil = rep(pi_grid, 2),
+  dichte = c(dbeta(pi_grid, alpha_prior, beta_prior),
+             dbeta(pi_grid, alpha_post, beta_post)),
+  verteilung = rep(c("Prior", "Posterior"), each = length(pi_grid))
+)
+
+gf_line(dichte ~ anteil, color = ~ verteilung, data = kurven,
+        linewidth = 1) |>
+  gf_labs(x = "Anteil π", y = "Wahrscheinlichkeitsdichte",
+          color = "Verteilung") |>
+  gf_theme(theme_bw(base_size = 11))
+```
+
+*Vergleichen Sie Ihren anfänglich erwarteten Anteil, den beobachteten Anteil und die aktualisierte Schätzung. In welche Richtung hat sich Ihre Einschätzung verschoben, und welche Rolle spielt das Gewicht Ihres Vorwissens? Erklären Sie anhand von @fig-prior-posterior und dem Kredibilitätsintervall, welche Unsicherheit bleibt. Das zentrale Intervall enthält unter dem gewählten Modell und Prior 95 % der posterioren Wahrscheinlichkeit für* $\pi$.
+
+## Frequentistische Vergleichsanalyse – ab 2 Personen {#sec-frequentist}
+
+*Berechnen Sie den beobachteten Anteil und ein **frequentistisches 95-%-Konfidenzintervall**. Benennen Sie das gewählte Verfahren und vergleichen Sie seine Ergebnisse mit Punktschätzer und Kredibilitätsintervall Ihrer bayesschen Analyse. Erklären Sie den Unterschied der Intervallinterpretationen in eigenen Worten.*
+
+```{r}
+#| label: tbl-frequentist
+#| lst-label: lst-frequentist
+#| lst-cap: "Frequentistische Vergleichsauswertung"
+#| tbl-cap: "Frequentistische Vergleichskennzahlen (Demonstrationsdaten; anpassen)."
+
+# Die prop.test()-Funktion wird mit mosaic bereitgestellt.
+# Ohne Kontinuitätskorrektur erhält man das Score-/Wilson-Intervall.
+frequentistisch <- prop.test(k, n, conf.level = 0.95, correct = FALSE)
+vergleich <- tibble(
+  Verfahren = c("Frequentistisch (Wilson)", "Bayessch"),
+  Punktschätzung = c(pi_hat, posterior_mittel),
+  Untergrenze = c(frequentistisch$conf.int[1], posterior_intervall[1]),
+  Obergrenze = c(frequentistisch$conf.int[2], posterior_intervall[2])
+)
+knitr::kable(vergleich, digits = 3, align = c("l", "r", "r", "r"))
+```
+
+*Beschreiben Sie, was das Konfidenzintervall **nicht** bedeutet: Es weist nicht dem konkreten unbekannten Anteil eine Wahrscheinlichkeit von 95 % zu. Diskutieren Sie auch, was Ihre Art der Stichprobenziehung für beide Analysen bedeutet.*
+
+## Posteriori-Vorhersagesimulation – ab 2 Personen {#sec-posterior-predictive}
+
+*Simulieren Sie eine **neue** Stichprobe anhand Ihres Posteriors: Ziehen Sie mehrfach einen möglichen Anteil und dazu jeweils eine mögliche Anzahl von Erfolgen. Begründen Sie die im Abschnitt zur Priori-Verteilung festgelegte neue Stichprobengröße* $m$, zeigen Sie die simulierten Ergebnisse als Grafik und interpretieren Sie sie. Eine Vorhersage über **neue Daten** ist nicht dasselbe wie ein Kredibilitätsintervall für den Anteil.
+
+$$
+\pi^{(s)}\mid D\sim\operatorname{Beta}(\alpha+k,\beta+n-k),\qquad
+K_{\mathrm{neu}}^{(s)}\mid\pi^{(s)}\sim\operatorname{Binomial}(m,\pi^{(s)}).
+$$ {#eq-post-predictive}
+
+```{r}
+#| label: fig-posterior-predictive
+#| lst-label: lst-posterior-simulation
+#| lst-cap: "Posteriori-prädiktive Simulation"
+#| fig-cap: "Posteriori-prädiktive Verteilung der Erfolgsanzahl (Demonstration; anpassen)."
+#| fig-alt: "Histogramm simulierter Erfolgszahlen einer neuen Stichprobe."
+#| fig-width: 7
+#| fig-height: 4.2
+#| fig-align: center
+
+B_post <- 5000L
+set.seed(2026)
+post_pi_sim <- rbeta(B_post, alpha_post, beta_post)
+post_k_sim <- rbinom(B_post, size = n_vorhersage,
+                    prob = post_pi_sim)
+post_vorhersage <- tibble(erfolge = post_k_sim)
+
+gf_histogram(~ erfolge, data = post_vorhersage,
+             binwidth = 1, boundary = -0.5, color = "white", fill = "steelblue") |>
+  gf_labs(x = "Erfolge in einer neuen Stichprobe", y = "Häufigkeit") |>
+  gf_theme(theme_bw(base_size = 11))
+```
+
+*Beschreiben Sie @fig-posterior-predictive. Fassen Sie Ihre Simulation zusätzlich mit geeigneten Kennzahlen zusammen. Dafür können Sie beispielsweise `favstats(~ erfolge, data = post_vorhersage)` aus `mosaic` verwenden. Entscheiden und begründen Sie, welche Angaben zu Ihrer Forschungsfrage passen.*
+
+## Modellüberprüfung – ab 2 Personen {#sec-modelcheck}
+
+*Prüfen Sie, **wie gut die beobachteten Daten zu Ihrem Modell passen**. Vergleichen Sie dazu den beobachteten Wert mit neuen Daten, die Ihr Modell simuliert (Posterior Predictive Check). Prüfen Sie anschließend kritisch: Sind die Beobachtungen unabhängig? Ist das Merkmal eindeutig mit 0/1 erfasst? Können alle Beobachtungen sinnvoll durch denselben Anteil beschrieben werden? Was lässt sich mit Ihren Daten gar nicht prüfen?*
+
+```{r}
+#| label: fig-ppc
+#| lst-label: lst-modelcheck
+#| lst-cap: "Posterior-prädiktiver Modellvergleich"
+#| fig-cap: "Posterior-prädiktive Gegenüberstellung und beobachtete Erfolgszahl (eingeschränkte Demonstration)."
+#| fig-alt: "Verteilung simulierter Erfolgszahlen mit Markierung der beobachteten Anzahl."
+#| fig-width: 7
+#| fig-height: 4.2
+#| fig-align: center
+
+# Wiederholte Daten mit derselben Stichprobengröße wie bei uns
+post_k_replikat <- rbinom(B_post, size = n,
+                          prob = post_pi_sim)
+replikate <- tibble(erfolge = post_k_replikat)
+
+gf_histogram(~ erfolge, data = replikate, binwidth = 1, boundary = -0.5,
+             fill = "grey75", color = "white") |>
+  gf_vline(xintercept = k, linetype = "dashed", linewidth = 1) |>
+  gf_labs(x = "Simulierte Erfolge bei gleichem n", y = "Häufigkeit") |>
+  gf_theme(theme_bw(base_size = 11))
+```
+
+*Die gestrichelte Linie zeigt Ihren beobachteten Wert. **Grenze dieser Prüfung:** Wenn Sie nur die Summen* $n$ und $k$ kennen, ist der Vergleich wenig aussagekräftig: Das Modell wurde bereits an $k$ angepasst. Unabhängigkeit, Unterschiede zwischen Gruppen und Repräsentativität lassen sich so nicht nachweisen. Nutzen Sie vorhandene Einzel- oder Gruppendaten für weitere Prüfungen oder erläutern Sie, warum diese nicht möglich sind.
+
+## Vertiefte Kennzahlen, Vorhersagevergleich und Sensitivität – ab 3 Personen {#sec-extended}
+
+*Vertiefen Sie Ihre Analyse: Welche weiteren Kennzahlen helfen bei der Interpretation? Welche Unterschiede zeigen sich zwischen den Vorhersagen vor und nach der Datenerhebung? Wie stabil bleiben Ihre Schlussfolgerungen, wenn Sie einen anderen plausiblen Prior verwenden?*
+
+**Erweiterte Verteilungskennzahlen.**
+
+*Berechnen und vergleichen Sie geeignete Kennzahlen für Prior und Posterior. Wählen Sie beispielsweise Median, Standardabweichung oder fachlich interessante Wahrscheinlichkeiten. Erklären Sie, warum die ausgewählten Kennzahlen Ihre Forschungsfrage ergänzen.*
+
+```{r}
+#| label: tbl-kennzahlen
+#| lst-label: lst-distribution-summary
+#| lst-cap: "Erweiterte Kennzahlen der Verteilungen"
+#| tbl-cap: "Ausgewählte Verteilungskennzahlen von Prior und Posterior (Demonstration; ergänzen)."
+
+beta_sd <- function(a, b) sqrt(a * b / ((a + b)^2 * (a + b + 1)))
+kennzahlen <- tibble(
+  Kennzahl = c("Mittelwert", "Median", "Standardabweichung"),
+  Prior = c(prior_erwartung, qbeta(.5, alpha_prior, beta_prior),
+            beta_sd(alpha_prior, beta_prior)),
+  Posterior = c(posterior_mittel, qbeta(.5, alpha_post, beta_post),
+                beta_sd(alpha_post, beta_post))
+)
+knitr::kable(kennzahlen, digits = 3, align = c("l", "r", "r"))
+```
+
+*Erweitern und interpretieren Sie die Tabelle anhand Ihrer eigenen Forschungsfrage; übernehmen Sie nicht bloß die drei Demonstrationskennzahlen.*
+
+**Vergleich der Vorhersageverteilungen.**
+
+*Vergleichen Sie die simulierten Erfolgszahlen **vor** und **nach** der eigenen Datenerhebung. Verwenden Sie dieselbe neue Stichprobengröße. Beschreiben Sie verständlich, ob die Vorhersagen nun höher, niedriger oder weniger unsicher ausfallen.*
+
+```{r}
+#| label: fig-predictive-comparison
+#| lst-label: lst-predictive-comparison
+#| lst-cap: "Vergleich von Vorhersageverteilungen"
+#| fig-cap: "Priori- und posteriori-prädiktive Verteilungsfunktionen (Demonstration; anpassen)."
+#| fig-alt: "Empirische Verteilungsfunktionen der Erfolgszahlen vor und nach der Aktualisierung."
+#| fig-width: 7
+#| fig-height: 4.2
+#| fig-align: center
+
+# Anteil der Simulationen mit höchstens 0, 1, ..., m Erfolgen
+werte <- 0:n_vorhersage
+vorhersage_prior <- tibble(
+  erfolge = werte,
+  kumulativ = ecdf(prior_k_sim)(werte),
+  verteilung = "Vor Daten"
+)
+vorhersage_posterior <- tibble(
+  erfolge = werte,
+  kumulativ = ecdf(post_k_sim)(werte),
+  verteilung = "Nach Daten"
+)
+vorhersage_vergleich <- bind_rows(vorhersage_prior, vorhersage_posterior)
+
+gf_step(kumulativ ~ erfolge, color = ~ verteilung,
+        data = vorhersage_vergleich, linewidth = 1) |>
+  gf_labs(x = "Erfolge in einer neuen Stichprobe",
+          y = "Kumulative Wahrscheinlichkeit", color = "Vorhersage") |>
+  gf_theme(theme_bw(base_size = 11))
+```
+
+**Sensitivitätsanalyse der Prior-Spezifikation.**
+
+*Wählen und begründen Sie **zwei alternative Priors**. Ändern Sie die Gewichtung des Vorwissens und bei fachlichem Anlass auch dessen erwarteten Anteil. Berechnen Sie die jeweiligen Posterior-Schätzungen und Intervalle. Erklären Sie, ob sich Ihre inhaltliche Antwort dadurch wesentlich verändert.*
+
+```{r}
+#| label: tbl-sensitivitaet
+#| lst-label: lst-prior-sensitivity
+#| lst-cap: "Sensitivitätsanalyse alternativer Priors"
+#| tbl-cap: "Posteriorer Erwartungswert und zentrales 95-%-Kredibilitätsintervall für drei Prior-Varianten (Demonstrationswerte)."
+
+# NUR DEMONSTRATION: diese Varianten vor Abgabe individuell wählen!
+varianten <- tibble(
+  prior = c("Weniger Gewicht", "Hauptprior", "Mehr Gewicht"),
+  staerke = c(prior_staerke / 2, prior_staerke, prior_staerke * 2)
+) |>
+  mutate(
+    alpha = prior_erwartung * staerke + k,
+    beta = (1 - prior_erwartung) * staerke + n - k
+  ) |>
+  transmute(
+    `Prior-Variante` = prior,
+    `Posteriorer Erwartungswert` = alpha / (alpha + beta),
+    `Untere Intervallgrenze` = qbeta(0.025, alpha, beta),
+    `Obere Intervallgrenze` = qbeta(0.975, alpha, beta)
+  )
+knitr::kable(varianten, digits = 3)
+```
+
+*Erklären Sie die fachliche Begründung und die Auswirkungen **jeder** alternativen Prior-Spezifikation. Die rechnerische Halbierung/Verdoppelung der Konzentration dient hier nur zur Illustration; sie ist kein universell begründetes Sensitivitätsdesign. Prüfen Sie bei erforderlichem Modellwechsel auch, ob das einfache Beta-Binomial-Rechenschema weiterhin passt.*
+
+# Fazit und Diskussion {#sec-conclusion}
+
+*Beantworten Sie die Forschungsfrage aus @sec-problem klar und mit Bezug auf Ihre Ergebnisse. Stellen Sie den in @sec-prior begründeten Prior der Aktualisierung in @sec-posterior gegenüber. Unterscheiden Sie den **beobachteten Anteil** und die **aktualisierte bayessche Schätzung**, auch wenn der MLE dem beobachteten Anteil entspricht. Zeigen Sie, welchen Erkenntnisgewinn die eigenen Daten ermöglichen und wie sicher oder unsicher die Schlussfolgerungen sind.*
+
+*Diskutieren Sie methodische Grenzen und sinnvolle Anschlussforschung. Stellen Sie im Fazit keine Analysen erstmals vor.*
+
+**Ab 2 Personen.** *Führen Sie die frequentistische Analyse, die posterior-prädiktive Simulation und die Modellüberprüfung in einer Gesamtinterpretation zusammen. Erörtern Sie Unterschiede der statistischen Perspektiven, die Vorhersageunsicherheit und die Grenzen der Modellprüfung.*
+
+**Ab 3 Personen.** *Berücksichtigen Sie außerdem die priori-prädiktive Simulation, die erweiterten Kennzahlen sowie die Ergebnisse des Vorhersagevergleichs und der Sensitivitätsanalyse. Erörtern Sie insbesondere, inwieweit Ihre inhaltlichen Schlussfolgerungen von der Priori-Spezifikation abhängen.*
+
+## Beiträge zum gemeinsamen Bericht – ab 2 Personen {#sec-beitraege}
+
+*Dokumentieren Sie, wer welche Abschnitte verantwortet und was jede Person konkret beigetragen hat. Führen Sie gemeinsam bearbeitete Abschnitte bei den beteiligten Personen auf.*
+
+| Person | Verantworteter Abschnitt | Konkreter Beitrag |
+|:---|:---|:---|
+| *Name* | *Abschnitt* | *Beitrag* |
+| *Name* | *Abschnitt* | *Beitrag* |
+
+*Ergänzen Sie bei drei Personen eine weitere Zeile.*
+
+# Theorie-Praxis-Transfer {#sec-transfer}
+
+*Jedes Gruppenmitglied verfasst einen **eigenen**, erkennbaren Theorie-Praxis-Transfer: Beschreiben Sie eine konkrete Entscheidungssituation, dazu mögliches Vorwissen und zusätzliche Daten. Erklären Sie, welchen Beitrag eine bayessche Aktualisierung zur Entscheidung leisten könnte.*
+
+## Theorie-Praxis-Transfer von Person 1
+
+*Individuellen Theorie-Praxis-Transfer verfassen.*
+
+## Theorie-Praxis-Transfer von Person 2 – ab 2 Personen
+
+*Individuellen Theorie-Praxis-Transfer verfassen.*
+
+## Theorie-Praxis-Transfer von Person 3 – ab 3 Personen
+
+*Individuellen Theorie-Praxis-Transfer verfassen.*
+
+# Literaturverzeichnis {.unnumbered}
+
+*Fügen Sie Ihre tatsächlich verwendeten und überprüften Quellen über Zotero im visuellen Editor ein oder ergänzen Sie sie in `references.bib`. Zitieren Sie im Text mit `[@quelle]` oder `@quelle`. Nicht verwendete Beispielquellen entfernen. Das Literaturverzeichnis wird automatisch erzeugt; keine manuell erstellte zusätzliche Liste.*
+
+::: {#refs}
+:::
+
+# Hilfsmittelverzeichnis {.unnumbered}
+
+*Dokumentieren Sie eingesetzte KI-Systeme, Tutorials und andere wesentliche Hilfsmittel wahrheitsgemäß mit Einsatzgebiet, Umfang und Art Ihrer unabhängigen Prüfung. Fachliteratur gehört ins Literaturverzeichnis.*
+
+| Hilfsmittel / Version | Verwendung und Umfang | Eigenständige Prüfung / Bearbeitung |
+|:---|:---|:---|
+| *ergänzen* | *ergänzen* | *ergänzen* |
+
+# Technische Dokumentation {.unnumbered}
+
+**Reproduzierbarkeit.** *Beschreiben Sie Datendateien, Aufbereitung, Ausschlüsse, Softwareversionen und ggf. weitere Simulationsannahmen. Überprüfen Sie den Bericht durch erneutes Rendern von Anfang bis Ende. Geben Sie keine personenbezogenen Rohdaten weiter, wenn dies rechtlich oder datenschutzrechtlich unzulässig ist.*
+
+```{r}
+#| label: session-info
+#| lst-label: lst-reproducibility
+#| lst-cap: "R-Umgebung und verwendete Paketversionen"
+sessionInfo()
+```
+
+# Optionale Vertiefung zur Wahl des Priors {.unnumbered}
+
+*Weiterführende Literatur zur Einbindung früherer Studien bei der Wahl eines Priors: @ibrahim2000 und @schmidli2014.*

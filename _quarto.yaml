@@ -1,0 +1,44 @@
+project:
+  type: default
+
+lang: de
+
+bibliography: references.bib
+csl: apa.csl
+biblio-title: Literaturverzeichnis
+citeproc: true
+link-citations: true
+
+editor: visual
+editor_options:
+  chunk_output_type: console
+
+format:
+  typst:
+    papersize: a4
+    margin:
+      x: 2cm
+      y: 2cm
+    linestretch: 1.25
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    colorlinks: true
+
+crossref:
+  fig-title: "Abbildung"
+  fig-prefix: "Abbildung"
+  tbl-title: "Tabelle"
+  tbl-prefix: "Tabelle"
+  lst-title: "Listing"
+  lst-prefix: "Listing"
+  eq-prefix: "Gleichung"
+  sec-prefix: "Abschnitt"
+
+execute:
+  echo: true
+  warning: false
+  message: false
+  error: false
