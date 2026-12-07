@@ -1,6 +1,6 @@
 ---
-title: "Titel Ihres Forschungsprojekts"
-subtitle: "Empirischer Forschungsbericht mit bayesscher Datenanalyse"
+title: "Bayesianische Datenanalyse"
+subtitle: "Individueller Titel Ihres Forschungsprojekts"
 author: "Name oder Namen der Verfassenden"
 date: today
 ---
@@ -12,14 +12,14 @@ date: today
 - **2 Personen:** Nur Zusatzblöcke ab 3 Personen entfernen.
 - **3 Personen:** Alle Teile bearbeiten.
 
-Löschen Sie im Visual-Modus einen überzähligen Abschnitt von seiner Überschrift bis vor die nächste, einschließlich Code, Formeln und Tabellen. Im Fazit genügt es, den jeweils markierten Absatz zu löschen. Tragen Sie die Namen im Dokumentkopf ein und verfassen Sie Ihren individuellen Theorie-Praxis-Transfer.
+Löschen Sie im Visual-Modus einen überzähligen Abschnitt von seiner Überschrift bis vor die nächste, einschließlich Code, Formeln und Tabellen. Im Fazit genügt es, den jeweils markierten Absatz zu löschen. Tragen Sie den individuellen Untertitel und die Namen im Dokumentkopf ein. Verfassen Sie Ihren individuellen Theorie-Praxis-Transfer.
 
 **Für Ihren Bericht:** Verwenden Sie eigene Daten und einen selbst begründeten Prior. Ersetzen Sie die Arbeitsaufträge durch einen sachlichen Bericht. Lassen Sie den R-Code sichtbar, verweisen Sie im Text auf Tabellen und Abbildungen und erklären Sie Ihre Entscheidungen, Ergebnisse und Grenzen in eigenen Worten.
 
 Entfernen Sie vor der Abgabe diese Hinweise, den Literaturhinweis zur Vertiefung und die Zusätze zur Gruppengröße in den Überschriften.
 
 | Verbindliche Analysen | 1 Person | 2 Personen | 3 Personen |
-|:---|:--:|:--:|:--:|
+|:-----------------|:----------------:|:----------------:|:----------------:|
 | Prior, Likelihood und Posterior visualisieren; Punktschätzer und Kredibilitätsintervall bestimmen; Gesamtinterpretation | ✓ | ✓ | ✓ |
 | Frequentistische Analyse, posterior-prädiktive Simulation und Modellüberprüfung | – | ✓ | ✓ |
 | Zusätzliche Kennzahlen, priori-prädiktive Simulation, vertiefte Vergleiche und Sensitivitätsanalyse | – | – | ✓ |
@@ -33,17 +33,17 @@ Entfernen Sie vor der Abgabe diese Hinweise, den Literaturhinweis zur Vertiefung
 
 *Legen Sie Ihre Anfangserwartung fest, bevor Sie die eigenen Daten auswerten.*
 
-1. **Quelle auswählen.** Nennen und zitieren Sie mindestens eine belastbare Vorstudie. Beschreiben Sie, wer untersucht wurde, wie das Merkmal definiert war und welcher Anteil berichtet wurde.
-2. **Übertragbarkeit begründen.** Welche Unterschiede in Personengruppe, Region, Zeitraum oder Merkmalsdefinition sind für Ihre eigene Untersuchung wichtig? Leiten Sie daraus den Anteil ab, den Sie in Ihrer Zielpopulation erwarten (`prior_erwartung`).
-3. **Gewicht begründen.** Wie viel Vertrauen haben Sie in diese Erwartung? Eine große Vorstudie kann ihren eigenen Anteil genau schätzen. Ob er sich auf Ihre Zielgruppe übertragen lässt, müssen Sie gesondert beurteilen. Tragen Sie Ihre Entscheidung in `prior_staerke` ein.
+1.  **Quelle auswählen.** Nennen und zitieren Sie mindestens eine belastbare Vorstudie. Beschreiben Sie, wer untersucht wurde, wie das Merkmal definiert war und welcher Anteil berichtet wurde.
+2.  **Übertragbarkeit begründen.** Welche Unterschiede in Personengruppe, Region, Zeitraum oder Merkmalsdefinition sind für Ihre eigene Untersuchung wichtig? Leiten Sie daraus den Anteil ab, den Sie in Ihrer Zielpopulation erwarten (`prior_erwartung`).
+3.  **Gewicht begründen.** Wie viel Vertrauen haben Sie in diese Erwartung? Eine große Vorstudie kann ihren eigenen Anteil genau schätzen. Ob er sich auf Ihre Zielgruppe übertragen lässt, müssen Sie gesondert beurteilen. Tragen Sie Ihre Entscheidung in `prior_staerke` ein.
 
-Wenn die Quelle nur einen Prozentwert liefert und quantitative Angaben zur Unsicherheit fehlen, können Sie für diese Hausarbeit die **Kurskonvention 10** verwenden. Kennzeichnen Sie diese als Annahme und begründen Sie die Übertragbarkeit der Quelle. Die **12** im Restaurantbeispiel ist ein fiktiver Lehrwert für die gemeinsame Rechnung.
+Wenn die Quelle nur einen Prozentwert liefert und quantitative Angaben zur Unsicherheit fehlen, können Sie für diese Hausarbeit die **Kurskonvention 10** verwenden. Dieser Wert ist eine didaktische Ausgangsannahme. Prüfen Sie die Breite der resultierenden Verteilung. Die **12** im Restaurantbeispiel ist der Lehrwert für die gemeinsame Rechnung: Bei einer Ausgangserwartung von 25 % ergeben sich die Beta-Parameter 3 und 9.
 
 Der Code berechnet aus dem erwarteten Anteil $\mu$ und der Prior-Stärke $\kappa$ die Parameter der Beta-Verteilung.
 
 $$
 \alpha=\mu\kappa,\qquad\beta=(1-\mu)\kappa.
-$$ {#eq-prior-parameter}
+$$
 
 ```{r}
 #| lst-label: lst-prior-parameters
@@ -65,14 +65,15 @@ stopifnot(prior_erwartung > 0, prior_erwartung < 1,
           prior_staerke > 0)
 alpha_prior <- prior_erwartung * prior_staerke
 beta_prior <- (1 - prior_erwartung) * prior_staerke
+prior_intervall <- qbeta(c(0.025, 0.975), alpha_prior, beta_prior)
 
 # Gemeinsame Größe der neuen Stichprobe für beide Vorhersagesimulationen
 n_vorhersage <- 30L
 ```
 
-**Kontrollwerte für das Lehrbeispiel.** Erwarteter Anteil `r prozent(prior_erwartung)`, $\alpha$ = `r alpha_prior`, $\beta$ = `r beta_prior` (@lst-prior-parameters).
+**Kontrollwerte für das Lehrbeispiel.** Erwarteter Anteil `r prozent(prior_erwartung)`, $\alpha$ = `r alpha_prior`, $\beta$ = `r beta_prior` (@lst-prior-parameters). Der zentrale 95-%-Prior-Bereich reicht von `r prozent(prior_intervall[1])` bis `r prozent(prior_intervall[2])`.
 
-**Darstellung des Priors.** *Visualisieren Sie die mit Ihren Parametern festgelegte Beta-Verteilung. Beurteilen Sie, welcher Bereich möglicher Anteile besonders plausibel erscheint und wie breit Ihre anfängliche Unsicherheit ist.*
+**Darstellung des Priors.** *Visualisieren Sie die mit Ihren Parametern festgelegte Beta-Verteilung. Beurteilen Sie, welcher Bereich möglicher Anteile besonders plausibel erscheint. Nutzen Sie dafür den zentralen 95-%-Prior-Bereich. An beiden Rändern liegen je 2,5 % der Prior-Wahrscheinlichkeit außerhalb dieses Bereichs.*
 
 ```{r}
 #| label: fig-prior
@@ -101,7 +102,7 @@ gf_dist("beta", shape1 = alpha_prior, shape2 = beta_prior,
 $$
 \pi^{(s)}\sim\operatorname{Beta}(\alpha,\beta),\qquad
 K_{\mathrm{neu}}^{(s)}\mid\pi^{(s)}\sim\operatorname{Binomial}(m,\pi^{(s)}).
-$$ {#eq-prior-predictive}
+$$
 
 ```{r}
 #| label: fig-prior-predictive
@@ -164,7 +165,7 @@ Die Anzahl gültiger Beobachtungen, die Anzahl der Erfolge und der beobachtete A
 
 $$
 \hat\pi=\frac{k}{n}.
-$$ {#eq-sample-proportion}
+$$
 
 ```{r}
 #| label: tbl-deskriptiv
@@ -181,7 +182,7 @@ stichprobe <- tibble(
 knitr::kable(stichprobe, align = c("l", "r"))
 ```
 
-**Ergebnis aus dem Code.** `r k` Ja-Fälle unter `r n` gültigen Beobachtungen ergeben `r prozent(pi_hat)` (@eq-sample-proportion, @tbl-deskriptiv). *Erklären Sie für Ihre Daten, welche Fälle in diese Zahlen eingehen und warum.*
+**Ergebnis aus dem Code.** `r k` Ja-Fälle unter `r n` gültigen Beobachtungen ergeben `r prozent(pi_hat)` (@tbl-deskriptiv). *Erklären Sie für Ihre Daten, welche Fälle in diese Zahlen eingehen und warum.*
 
 *Erklären Sie kurz, was der beobachtete Anteil für Ihre Frage bedeutet und welche Grenzen die Auswahl Ihrer Fälle hat. Die bayessche Rechnung macht eine nicht repräsentative Stichprobe nicht automatisch repräsentativ.*
 
@@ -195,7 +196,7 @@ knitr::kable(stichprobe, align = c("l", "r"))
 
 $$
 K\mid\pi\sim\operatorname{Binomial}(n,\pi).
-$$ {#eq-binomial}
+$$
 
 *Visualisieren Sie die **Likelihood**: Sie beschreibt, welche möglichen Anteilswerte gut zu Ihren erhobenen Daten passen. Bestimmen Sie den **Maximum-Likelihood-Schätzer (MLE)**, also den Anteilswert, bei dem die Likelihood am größten ist. Begründen und interpretieren Sie das Ergebnis.*
 
@@ -236,7 +237,7 @@ Für das **einfache Beta-Binomial-Modell** gilt:
 
 $$
 \pi\mid k,n\sim\operatorname{Beta}(\alpha+k,\beta+n-k).
-$$ {#eq-posterior}
+$$
 
 ```{r}
 #| lst-label: lst-posterior-results
@@ -251,7 +252,7 @@ posterior_intervall <- qbeta(c(0.025, 0.975),
                             alpha_post, beta_post)
 ```
 
-**Ergebnis aus dem Code.** Die Aktualisierung nach @eq-posterior ergibt einen posterioren Erwartungswert von `r prozent(posterior_mittel)`. Das zentrale 95-%-Kredibilitätsintervall reicht von `r prozent(posterior_intervall[1])` bis `r prozent(posterior_intervall[2])` (@lst-posterior-results).
+**Ergebnis aus dem Code.** Die Aktualisierung mit dem Beta-Binomial-Modell ergibt einen posterioren Erwartungswert von `r prozent(posterior_mittel)`. Das zentrale 95-%-Kredibilitätsintervall reicht von `r prozent(posterior_intervall[1])` bis `r prozent(posterior_intervall[2])` (@lst-posterior-results).
 
 ```{r}
 #| label: fig-prior-posterior
@@ -290,9 +291,9 @@ gf_line(dichte ~ anteil, color = ~ verteilung, data = kurven,
 #| lst-cap: "Frequentistische Vergleichsauswertung"
 #| tbl-cap: "Frequentistische Vergleichskennzahlen (Demonstrationsdaten; anpassen)."
 
-# Die prop.test()-Funktion wird mit mosaic bereitgestellt.
+# stats::prop.test() ist Teil von R.
 # Ohne Kontinuitätskorrektur erhält man das Score-/Wilson-Intervall.
-frequentistisch <- prop.test(k, n, conf.level = 0.95, correct = FALSE)
+frequentistisch <- stats::prop.test(k, n, conf.level = 0.95, correct = FALSE)
 vergleich <- tibble(
   Verfahren = c("Frequentistisch (Wilson)", "Bayessch"),
   Punktschätzung = c(pi_hat, posterior_mittel),
@@ -311,7 +312,7 @@ knitr::kable(vergleich, digits = 3, align = c("l", "r", "r", "r"))
 $$
 \pi^{(s)}\mid D\sim\operatorname{Beta}(\alpha+k,\beta+n-k),\qquad
 K_{\mathrm{neu}}^{(s)}\mid\pi^{(s)}\sim\operatorname{Binomial}(m,\pi^{(s)}).
-$$ {#eq-post-predictive}
+$$
 
 ```{r}
 #| label: fig-posterior-predictive
@@ -473,15 +474,15 @@ knitr::kable(varianten, digits = 3)
 *Dokumentieren Sie, wer welche Abschnitte verantwortet und was jede Person konkret beigetragen hat. Führen Sie gemeinsam bearbeitete Abschnitte bei den beteiligten Personen auf.*
 
 | Person | Verantworteter Abschnitt | Konkreter Beitrag |
-|:---|:---|:---|
-| *Name* | *Abschnitt* | *Beitrag* |
-| *Name* | *Abschnitt* | *Beitrag* |
+|:-------|:-------------------------|:------------------|
+| *Name* | *Abschnitt*              | *Beitrag*         |
+| *Name* | *Abschnitt*              | *Beitrag*         |
 
 *Ergänzen Sie bei drei Personen eine weitere Zeile.*
 
 # Theorie-Praxis-Transfer {#sec-transfer}
 
-*Jedes Gruppenmitglied verfasst einen **eigenen**, erkennbaren Theorie-Praxis-Transfer: Beschreiben Sie eine konkrete Entscheidungssituation, dazu mögliches Vorwissen und zusätzliche Daten. Erklären Sie, welchen Beitrag eine bayessche Aktualisierung zur Entscheidung leisten könnte.*
+*Planen Sie für den Theorie-Praxis-Transfer ungefähr **25 % des Arbeitsumfangs** ein. Bei Gruppenarbeiten verfasst jedes Mitglied einen **eigenen**, erkennbaren Beitrag. Beschreiben Sie eine konkrete Entscheidungssituation, dazu mögliches Vorwissen und zusätzliche Daten. Erklären Sie, welchen Beitrag eine bayessche Aktualisierung zur Entscheidung leisten könnte.*
 
 ## Theorie-Praxis-Transfer von Person 1
 
@@ -507,7 +508,7 @@ knitr::kable(varianten, digits = 3)
 *Dokumentieren Sie eingesetzte KI-Systeme, Tutorials und andere wesentliche Hilfsmittel wahrheitsgemäß mit Einsatzgebiet, Umfang und Art Ihrer unabhängigen Prüfung. Fachliteratur gehört ins Literaturverzeichnis.*
 
 | Hilfsmittel / Version | Verwendung und Umfang | Eigenständige Prüfung / Bearbeitung |
-|:---|:---|:---|
+|:-----------------------|:-----------------------|:-----------------------|
 | *ergänzen* | *ergänzen* | *ergänzen* |
 
 # Technische Dokumentation {.unnumbered}
